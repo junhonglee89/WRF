@@ -1,3 +1,4 @@
+#define Set_LHS
 !WRF:MODEL_LAYER:CONSTANTS
 !
 
@@ -80,6 +81,8 @@
    REAL    , PARAMETER ::  EP_1=R_v/R_d-1.  !  constant for virtual temperature (r_v/r_d - 1) (dimensionless)
    REAL    , PARAMETER ::  EP_2=R_d/R_v     ! constant for specific humidity calculation (dimensionless)
    REAL    , PARAMETER ::  KARMAN=0.4               ! von Karman constant
+                                                    ! (universal; the LHS-sampled value karman_lhs
+                                                    !  is used only inside sf_sfclayrev)
    REAL    , PARAMETER ::  EOMEG=7.2921E-5          ! angular velocity of rotation (rad^-1)
    REAL    , PARAMETER ::  STBOLT=5.67051E-8        ! Stefan-Boltzmann constant (W m^-2 deg^-4) 
 

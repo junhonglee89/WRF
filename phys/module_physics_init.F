@@ -1,3 +1,4 @@
+#define Set_LHS
 !WRF:MODEL_LAYER:INITIALIZATION
 !
 
@@ -1223,6 +1224,10 @@ CHARACTER(LEN=8) :: name
        ZNT(i,j)=ZZLND
 #if  ! ( NMM_CORE == 1 )
        Z0(i,j)=ZZLND
+#endif
+#ifdef Set_LHS
+      ZNT(i,j) = ZNT(i,j) * config_flags%znt_lhs
+      Z0(i,j)  = Z0(i,j)  * config_flags%znt_lhs
 #endif
        MAVAIL(i,j)=XMAVA
      ELSE
@@ -2637,6 +2642,9 @@ CHARACTER(LEN=8) :: name
    USE module_sf_qnsesfc
    USE module_sf_noahdrv
    USE module_sf_noahlsm, only : LCZ_1,LCZ_2,LCZ_3,LCZ_4,LCZ_5,LCZ_6,LCZ_7,LCZ_8,LCZ_9,LCZ_10,LCZ_11
+#ifdef Set_LHS
+   USE module_sf_noahlsm, only : noah_znt_lhs => ZNT_LHS
+#endif
    USE module_sf_noahmpdrv
    USE noahmp_tables, ONLY: LCZ_1_TABLE,LCZ_2_TABLE,LCZ_3_TABLE,LCZ_4_TABLE,LCZ_5_TABLE,LCZ_6_TABLE,LCZ_7_TABLE,LCZ_8_TABLE,LCZ_9_TABLE,LCZ_10_TABLE,LCZ_11_TABLE
 #ifdef WRF_USE_CLM
@@ -3092,6 +3100,9 @@ CHARACTER(LEN=8) :: name
 ! To accommodate shared physics
    character*256 :: errmsg
    integer :: errflg
+#ifdef Set_LHS
+   character*256 :: lhs_msg
+#endif
 
 #if ( EM_CORE == 1 )
 !local mynn 
@@ -3133,6 +3144,19 @@ CHARACTER(LEN=8) :: name
    ENDIF
    ENDIF
 
+#ifdef Set_LHS
+!-- LHS parameters from namelist (&physics)
+   noah_znt_lhs = config_flags%znt_lhs
+   WRITE(lhs_msg,'(A,4(1X,A,G13.6))') 'LHS:', 'czil_lhs=',config_flags%czil_lhs,   &
+        'zeta_m_lhs=',config_flags%zeta_m_lhs,'karman_lhs=',config_flags%karman_lhs, &
+        'znt_lhs=',config_flags%znt_lhs
+   CALL wrf_message(TRIM(lhs_msg))
+   WRITE(lhs_msg,'(A,4(1X,A,G13.6))') 'LHS:', 'cb05_a_lhs=',config_flags%cb05_a_lhs, &
+        'cb05_b_lhs=',config_flags%cb05_b_lhs,'cb05_c_lhs=',config_flags%cb05_c_lhs,   &
+        'cb05_d_lhs=',config_flags%cb05_d_lhs
+   CALL wrf_message(TRIM(lhs_msg))
+#endif
+
 !-- initialize surface layer scheme
 
    sfclay_select: SELECT CASE(config_flags%sf_sfclay_physics)
@@ -3141,6 +3165,17 @@ CHARACTER(LEN=8) :: name
            CALL sfclayinit( allowed_to_read )
            isfc = 1
       CASE (SFCLAYREVSCHEME)
+#ifdef Set_LHS
+           CALL sf_sfclayrev_set_lhs(config_flags%czil_lhs,                 &
+                                     config_flags%cb05_a_lhs,               &
+                                     config_flags%cb05_b_lhs,               &
+                                     config_flags%cb05_c_lhs,               &
+                                     config_flags%cb05_d_lhs,               &
+                                     config_flags%zeta_m_lhs,               &
+                                     config_flags%karman_lhs,               &
+                                     errmsg,errflg)
+           IF ( errflg .NE. 0 ) CALL wrf_error_fatal(TRIM(errmsg))
+#endif
            CALL sf_sfclayrev_init(errmsg,errflg)
            IF ( shalwater_z0 .EQ. 1 ) THEN
               CALL shalwater_init(ims,ime,jms,jme,            &  

@@ -1,3 +1,4 @@
+#define Set_LHS
 MODULE module_sf_noahlsm
 #if defined(mpas)
 use mpas_atmphys_constants,only: CP=>cp,R_D=>R_d,XLF=>xlf,XLV=>xlv,RHOWATER=>rho_w,STBOLT=>stbolt,KARMAN=>karman
@@ -63,6 +64,13 @@ use module_wrf_error
         integer, private :: iloc, jloc
 !$omp threadprivate(iloc, jloc)
 !
+
+#ifdef Set_LHS
+!  Land roughness scale factor for Z0MIN/Z0MAX (REDPRM). Set from namelist
+!  &physics znt_lhs in module_physics_init (sf_init); default 1.0 = no scaling.
+   REAL, SAVE :: ZNT_LHS = 1.0
+#endif
+
 CONTAINS
 !
 
@@ -2495,6 +2503,10 @@ CONTAINS
       LAIMAX    = LAIMAXTBL    (VEGTYP)
       Z0MIN     = Z0MINTBL     (VEGTYP)
       Z0MAX     = Z0MAXTBL     (VEGTYP)
+#ifdef Set_LHS
+      Z0MIN     = Z0MIN  * ZNT_LHS
+      Z0MAX     = Z0MAX  * ZNT_LHS
+#endif
       ALBEDOMIN = ALBEDOMINTBL (VEGTYP)
       ALBEDOMAX = ALBEDOMAXTBL (VEGTYP)
       ZTOPV     = ZTOPVTBL     (VEGTYP)
