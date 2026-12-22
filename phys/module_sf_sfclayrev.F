@@ -27,7 +27,8 @@
                       its,ite,jts,jte,kts,kte,                      &
                       ustm,ck,cka,cd,cda,isftcflx,iz0tlnd,          &
                       shalwater_z0,water_depth,                     &
-                      scm_force_flux,errmsg,errflg)
+                      scm_force_flux,errmsg,errflg,                 &
+                      visc,restar,z0t,zl_czil,scr3)
 !=================================================================================================================
                                                                
 !--- input arguments:
@@ -110,6 +111,14 @@
  real(kind=kind_phys),intent(inout),dimension(ims:ime,jms:jme),optional:: &
     ustm
 
+!--- optional diagnostic outputs (-999. where not computed in sf_sfclayrev_run):
+ real(kind=kind_phys),intent(inout),dimension(ims:ime,jms:jme),optional:: &
+    visc,       &
+    restar,     &
+    z0t,        &
+    zl_czil,    &
+    scr3
+
 !--- local variables and arrays:
  logical:: l_isfflx
  logical:: l_shalwater_z0
@@ -134,6 +143,8 @@
     chs2_hv,cqs2_hv,chs_hv,flhc_hv,flqc_hv,qgh_hv
  real(kind=kind_phys),dimension(its:ite):: &
     ustm_hv
+ real(kind=kind_phys),dimension(its:ite):: &
+    visc_hv,restar_hv,z0t_hv,zl_czil_hv,scr3_hv
 
 !-----------------------------------------------------------------------------------------------------------------
 
@@ -217,7 +228,9 @@
                           its=its,ite=ite,errmsg=errmsg,errflg=errflg                              &
 #if ( ( EM_CORE == 1 ) || ( defined(mpas) ) )
                           ,isftcflx=isftcflx,iz0tlnd=iz0tlnd,scm_force_flux=l_scm_force_flux,      &
-                          ustm=ustm_hv,ck=ck_hv,cka=cka_hv,cd=cd_hv,cda=cda_hv                     &
+                          ustm=ustm_hv,ck=ck_hv,cka=cka_hv,cd=cd_hv,cda=cda_hv,                    &
+                          visc_out=visc_hv,restar_out=restar_hv,z0t_out=z0t_hv,                    &
+                          zl_czil_out=zl_czil_hv,scr3_out=scr3_hv                                  &
 #endif
                          )
 
@@ -272,6 +285,15 @@
           ustm(i,j) = ustm_hv(i)
        enddo
     endif
+
+    !optional diagnostic outputs:
+#if ( ( EM_CORE == 1 ) || ( defined(mpas) ) )
+    if(present(visc))    visc(its:ite,j)    = visc_hv(its:ite)
+    if(present(restar))  restar(its:ite,j)  = restar_hv(its:ite)
+    if(present(z0t))     z0t(its:ite,j)     = z0t_hv(its:ite)
+    if(present(zl_czil)) zl_czil(its:ite,j) = zl_czil_hv(its:ite)
+    if(present(scr3))    scr3(its:ite,j)    = scr3_hv(its:ite)
+#endif
 
  enddo
 

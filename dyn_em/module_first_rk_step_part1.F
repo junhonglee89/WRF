@@ -674,6 +674,8 @@ BENCH_START(surf_driver_tim)
      &        ,XICEM=grid%xicem   ,ISICE=grid%landuse_isice                         &
      &        ,USTM=grid%ustm          ,CK=grid%ck         ,CKA=grid%cka            &
      &                                 ,CD=grid%cd         ,CDA=grid%cda            &
+     &        ,VISC_SFC=grid%visc      ,RESTAR_SFC=grid%restar ,Z0T_SFC=grid%z0t    &
+     &        ,ZL_CZIL_SFC=grid%zl_czil ,SCR3_SFC=grid%scr3                         &
      &        ,ISFTCFLX=config_flags%isftcflx, IZ0TLND=config_flags%iz0tlnd         &
      &        ,SF_OCEAN_PHYSICS=config_flags%sf_ocean_physics                       &
      &        ,OML_HML0=config_flags%oml_hml0 ,OML_GAMMA=config_flags%oml_gamma     &

@@ -248,6 +248,7 @@ CONTAINS
      &          ,tml,t0ml,hml,h0ml,huml,hvml,f,tmoml                  &
      &          ,oml_relaxation_time                                  &
      &          ,ustm,ck,cka,cd,cda,isftcflx,iz0tlnd                  &
+     &          ,visc_sfc,restar_sfc,z0t_sfc,zl_czil_sfc,scr3_sfc     &
      &         ,isurban, mminlu                                       &
      &          ,snotime                                              &
      &           ,rdlai2d                                             &
@@ -1027,6 +1028,10 @@ CONTAINS
    REAL, DIMENSION( ims:ime , jms:jme ), OPTIONAL, INTENT(IN    )::   F, TMOML
    REAL, DIMENSION( ims:ime , jms:jme ), OPTIONAL, INTENT(OUT   )::   CK, CKA, CD, CDA
    REAL, DIMENSION( ims:ime , jms:jme ), OPTIONAL, INTENT(INOUT )::   USTM
+! sfclayrev diagnostics for history output (-999. where not computed).
+! Named *_SFC because module_sf_myjsfc/module_sf_qnsesfc export a PARAMETER VISC.
+   REAL, DIMENSION( ims:ime , jms:jme ), OPTIONAL, INTENT(INOUT )::   VISC_SFC, RESTAR_SFC, Z0T_SFC, &
+                                                                      ZL_CZIL_SFC, SCR3_SFC
 
    REAL, DIMENSION( ims:ime , jms:jme ), OPTIONAL, INTENT(INOUT )::   TSK_SAVE
 
@@ -2126,7 +2131,9 @@ CONTAINS
                i_start(ij),i_end(ij), j_start(ij),j_end(ij), kts,kte,    &
                ustm,ck,cka,cd,cda,isftcflx,iz0tlnd,                &
                shalwater_z0,water_depth,                           & 
-               scm_force_flux,errmsg,errflg                        ) 
+               scm_force_flux,errmsg,errflg,                       &
+               visc=visc_sfc,restar=restar_sfc,z0t=z0t_sfc,        &
+               zl_czil=zl_czil_sfc,scr3=scr3_sfc                   ) 
 #if ( EM_CORE==1)
            DO j = j_start(ij),j_end(ij)
            DO i = i_start(ij),i_end(ij)

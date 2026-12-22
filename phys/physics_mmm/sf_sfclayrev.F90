@@ -152,7 +152,9 @@
                              shalwater_z0,water_depth,                 &
                              isftcflx,iz0tlnd,scm_force_flux,          &
                              ustm,ck,cka,cd,cda,                       &
-                             its,ite,errmsg,errflg                     &
+                             its,ite,errmsg,errflg,                    &
+                             visc_out,restar_out,z0t_out,              &
+                             zl_czil_out,scr3_out                      &
                             )
 !=================================================================================================================
 
@@ -234,6 +236,14 @@
  real(kind=kind_phys),intent(inout),dimension(its:),optional:: &
     ustm
 
+!--- optional diagnostic outputs (-999. where not computed; scr3_out is always set):
+ real(kind=kind_phys),intent(out),dimension(its:),optional:: &
+    visc_out,   &
+    restar_out, &
+    z0t_out,    &
+    zl_czil_out,&
+    scr3_out
+
 !--- local variables:
  integer:: n,i,k,kk,l,nzol,nk,nzol2,nzol10
 
@@ -248,6 +258,7 @@
  real(kind=kind_phys):: zw,zn1,zn2
  real(kind=kind_phys):: zolzz,zol0
  real(kind=kind_phys):: zl2,zl10,z0t
+ real(kind=kind_phys):: zl_czil
 
  real(kind=kind_phys),dimension(its:ite):: &
     za,         &
@@ -325,7 +336,13 @@
     scr4(i)=scr3(i)                                                    
     thvx(i)=thx(i)                                                     
     qx(i)=0.                                                             
- 30 continue                                                                 
+ 30 continue
+
+ if(present(scr3_out)) then
+    do i = its,ite
+       scr3_out(i) = scr3(i)
+    enddo
+ endif
 !                                                                                
  do i = its,ite
     qgh(i)=0.                                                                
@@ -567,6 +584,11 @@
 !     ZA(1982) EQS(2.60),(2.61).                                                 
 !                                                                                
  do 330 i = its,ite
+!   diagnostics: reset so that points where they are not computed are output as -999.
+    visc    = -999.
+    restar  = -999.
+    z0t     = -999.
+    zl_czil = -999.
     dtg=thx(i)-thgb(i)                                                   
     psix=gz1oz0(i)-psim(i)                                                   
     psix10=gz10oz0(i)-psim10(i)
@@ -769,6 +791,7 @@
     if(present(iz0tlnd)) then
        if(iz0tlnd.ge.1 .and. (xland(i)-1.5).le.0.) then
           zl=znt(i)
+          zl_czil=zl
 !         CZIL RELATED CHANGES FOR LAND
           visc=(1.32+0.009*(scr3(i)-273.15))*1.e-5
           restar=ust(i)*zl/visc
@@ -841,6 +864,10 @@
     denomt2(i)=psit2
     fm(i)=psix
     fh(i)=psit
+    if(present(visc_out))    visc_out(i)    = visc
+    if(present(restar_out))  restar_out(i)  = restar
+    if(present(z0t_out))     z0t_out(i)     = z0t
+    if(present(zl_czil_out)) zl_czil_out(i) = zl_czil
  330 continue                                                                   
 !                                                                                
  335 continue                                                                   
