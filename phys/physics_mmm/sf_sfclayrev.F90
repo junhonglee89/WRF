@@ -15,17 +15,16 @@
  real(kind=kind_phys),parameter:: czo   = 0.0185
  real(kind=kind_phys),parameter:: ozo   = 1.59e-5
 !--- LHS parameters. Defaults below are overwritten from the WRF namelist (&physics: czil_lhs, cb05_[a-d]_lhs,
-!    zeta_m_lhs, karman_lhs) through sf_sfclayrev_set_lhs, which must be called before sf_sfclayrev_init
+!    zeta_m_lhs) through sf_sfclayrev_set_lhs, which must be called before sf_sfclayrev_init
 !    because the psi look-up tables are built from these values.
-!    karman_LHS replaces the von Karman constant only inside this scheme; the karman argument of
-!    sf_sfclayrev_run is kept for interface compatibility but is not used.
+!    The von Karman constant is the karman argument of sf_sfclayrev_run, i.e. KARMAN from
+!    module_model_constants, which phy_init sets from namelist karman_lhs.
  real(kind=kind_phys),save,private:: CB05_a_LHS = 6.1
  real(kind=kind_phys),save,private:: CB05_b_LHS = 2.5
  real(kind=kind_phys),save,private:: CB05_c_LHS = 5.3
  real(kind=kind_phys),save,private:: CB05_d_LHS = 1.1
  real(kind=kind_phys),save,private:: czil_LHS   = 0.1
  real(kind=kind_phys),save,private:: zeta_m_LHS = -0.15
- real(kind=kind_phys),save,private:: karman_LHS = 0.4
 !    au_LHS, ah_LHS are derived from zeta_m_LHS (values below correspond to zeta_m_LHS = -0.15)
  real(kind=kind_phys),save,private:: au_LHS = 10.0257005
  real(kind=kind_phys),save,private:: ah_LHS = 35.1286015
@@ -40,11 +39,11 @@
 !>\section sf_sfclayrev_set_lhs
 !! Sets the LHS parameters (read from the WRF namelist by the caller). Call before sf_sfclayrev_init.
 !!
- subroutine sf_sfclayrev_set_lhs(czil,cb05_a,cb05_b,cb05_c,cb05_d,zeta_m,karman,errmsg,errflg)
+ subroutine sf_sfclayrev_set_lhs(czil,cb05_a,cb05_b,cb05_c,cb05_d,zeta_m,errmsg,errflg)
 !=================================================================================================================
 
 !--- input arguments:
- real(kind=kind_phys),intent(in):: czil,cb05_a,cb05_b,cb05_c,cb05_d,zeta_m,karman
+ real(kind=kind_phys),intent(in):: czil,cb05_a,cb05_b,cb05_c,cb05_d,zeta_m
 
 !--- output arguments:
  character(len=*),intent(out):: errmsg
@@ -65,11 +64,6 @@
     errflg = 1
     return
  endif
- if(karman .le. 0.) then
-    errmsg = 'sf_sfclayrev_set_lhs: karman_lhs must be positive'
-    errflg = 1
-    return
- endif
 
  czil_LHS   = czil
  CB05_a_LHS = cb05_a
@@ -77,7 +71,6 @@
  CB05_c_LHS = cb05_c
  CB05_d_LHS = cb05_d
  zeta_m_LHS = zeta_m
- karman_LHS = karman
  au_LHS = (1. - (1.-16.*zeta_m_LHS)**(3./4.)) / zeta_m_LHS
  ah_LHS = (1. - (1.-16.*zeta_m_LHS)**(3./2.)) / zeta_m_LHS
 
@@ -436,7 +429,7 @@
     br(i)=govrth(i)*za(i)*dthvdz/(wspd(i)*wspd(i))                        
 !-----IF PREVIOUSLY UNSTABLE, DO NOT LET INTO REGIMES 1 AND 2
     if(mol(i).lt.0.)br(i)=amin1(br(i),0.0)
-    rmol(i)=-govrth(i)*dthvdz*za(i)*karman_LHS
+    rmol(i)=-govrth(i)*dthvdz*za(i)*karman
  260 continue
 
 !                                                                                
@@ -605,11 +598,11 @@
        zl=0.01                                                                
     endif                                                                    
 !
-    psiq=alog(karman_LHS*ust(i)*za(i)/xka+za(i)/zl)-pq(i)
-    psiq2=alog(karman_LHS*ust(i)*2./xka+2./zl)-pq2(i)
+    psiq=alog(karman*ust(i)*za(i)/xka+za(i)/zl)-pq(i)
+    psiq2=alog(karman*ust(i)*2./xka+2./zl)-pq2(i)
 
 ! AHW: mods to compute ck, cd
-    psiq10=alog(karman_LHS*ust(i)*10./xka+10./zl)-pq10(i)
+    psiq10=alog(karman*ust(i)*10./xka+10./zl)-pq10(i)
 
 ! v3.7: using fairall 2003 to compute z0q and z0t over water:
 !       adapted from module_sf_mynn.f
@@ -783,10 +776,10 @@
        endif
     endif
     if(present(ck) .and. present(cd) .and. present(cka) .and. present(cda)) then
-       ck(i)=(karman_LHS/psix10)*(karman_LHS/psiq10)
-       cd(i)=(karman_LHS/psix10)*(karman_LHS/psix10)
-       cka(i)=(karman_LHS/psix)*(karman_LHS/psiq)
-       cda(i)=(karman_LHS/psix)*(karman_LHS/psix)
+       ck(i)=(karman/psix10)*(karman/psiq10)
+       cd(i)=(karman/psix10)*(karman/psix10)
+       cka(i)=(karman/psix)*(karman/psiq)
+       cda(i)=(karman/psix)*(karman/psix)
     endif
     if(present(iz0tlnd)) then
        if(iz0tlnd.ge.1 .and. (xland(i)-1.5).le.0.) then
@@ -807,7 +800,7 @@
 !
 ! ... paj: compute phish for z0t over land
 !
-          z0t=znt(i)/exp(czil*karman_LHS*sqrt(restar))
+          z0t=znt(i)/exp(czil*karman*sqrt(restar))
 !
           zolzz=zol(i)*(za(i)+z0t)/za(i) ! (z+z0t)/L
           zol10=zol(i)*(10.+z0t)/za(i)   ! (10+z0t)/L
@@ -835,18 +828,18 @@
           psit=psiq
           psit2=psiq2
 !
-!         psit=gz1oz0(i)-psih(i)+czil*karman_LHS*sqrt(restar)
-!         psiq=gz1oz0(i)-psih(i)+czil*karman_LHS*sqrt(restar)
-!         psit2=gz2oz0(i)-psih2(i)+czil*karman_LHS*sqrt(restar)
-!         psiq2=gz2oz0(i)-psih2(i)+czil*karman_LHS*sqrt(restar)
+!         psit=gz1oz0(i)-psih(i)+czil*karman*sqrt(restar)
+!         psiq=gz1oz0(i)-psih(i)+czil*karman*sqrt(restar)
+!         psit2=gz2oz0(i)-psih2(i)+czil*karman*sqrt(restar)
+!         psiq2=gz2oz0(i)-psih2(i)+czil*karman*sqrt(restar)
        endif
     endif
 ! TO PREVENT OSCILLATIONS AVERAGE WITH OLD VALUE 
-    ust(i)=0.5*ust(i)+0.5*karman_LHS*wspd(i)/psix                                             
+    ust(i)=0.5*ust(i)+0.5*karman*wspd(i)/psix                                             
 ! TKE coupling: compute ust without vconv for use in tke scheme
     wspdi(i)=sqrt(ux(i)*ux(i)+vx(i)*vx(i))
     if(present(ustm)) then
-       ustm(i)=0.5*ustm(i)+0.5*karman_LHS*wspdi(i)/psix
+       ustm(i)=0.5*ustm(i)+0.5*karman*wspdi(i)/psix
     endif
 
     u10(i)=ux(i)*psix10/psix                                    
@@ -858,7 +851,7 @@
     if((xland(i)-1.5).lt.0.)then                                            
        ust(i)=amax1(ust(i),0.001)
     endif                                                                    
-    mol(i)=karman_LHS*dtg/psit/prt                              
+    mol(i)=karman*dtg/psit/prt                              
     denomq(i)=psiq
     denomq2(i)=psiq2
     denomt2(i)=psit2
@@ -924,9 +917,9 @@
     else
        zl = 0.01
     endif                                                                    
-    flqc(i)=rhox(i)*mavail(i)*ust(i)*karman_LHS/denomq(i)
-!   flqc(i)=rhox(i)*mavail(i)*ust(i)*karman_LHS/(   &
-!           alog(karman_LHS*ust(i)*za(i)/xka+za(i)/zl)-psih(i))
+    flqc(i)=rhox(i)*mavail(i)*ust(i)*karman/denomq(i)
+!   flqc(i)=rhox(i)*mavail(i)*ust(i)*karman/(   &
+!           alog(karman*ust(i)*za(i)/xka+za(i)/zl)-psih(i))
     dtthx=abs(thx(i)-thgb(i))                                            
     if(dtthx.gt.1.e-5)then                                                   
        flhc(i)=cpm(i)*rhox(i)*ust(i)*mol(i)/(thx(i)-thgb(i))          
@@ -979,19 +972,19 @@
          zl=0.01
       endif
 !v3.1.1
-!     chs(i)=ust(i)*karman_LHS/(alog(karman_LHS*ust(i)*za(i) &
+!     chs(i)=ust(i)*karman/(alog(karman*ust(i)*za(i) &
 !           /xka+za(i)/zl)-psih(i))
-      chs(i)=ust(i)*karman_LHS/denomq(i)
+      chs(i)=ust(i)*karman/denomq(i)
 !     gz2oz0(i)=alog(2./znt(i))
 !     psim2(i)=-10.*gz2oz0(i)
 !     psim2(i)=amax1(psim2(i),-10.)
 !     psih2(i)=psim2(i)
 ! v3.1.1
-!     cqs2(i)=ust(i)*karman_LHS/(alog(karman_LHS*ust(i)*2.0  &
+!     cqs2(i)=ust(i)*karman/(alog(karman*ust(i)*2.0  &
 !            /xka+2.0/zl)-psih2(i))
-!     chs2(i)=ust(i)*karman_LHS/(gz2oz0(i)-psih2(i))
-      cqs2(i)=ust(i)*karman_LHS/denomq2(i)
-         chs2(i)=ust(i)*karman_LHS/denomt2(i)
+!     chs2(i)=ust(i)*karman/(gz2oz0(i)-psih2(i))
+      cqs2(i)=ust(i)*karman/denomq2(i)
+         chs2(i)=ust(i)*karman/denomt2(i)
    enddo
 
    410 continue                                                                   

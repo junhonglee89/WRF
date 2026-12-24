@@ -1072,6 +1072,13 @@ CHARACTER(LEN=8) :: name
    jtf=min0(jte,jde-1)
    ktf=min0(kte,kde-1)
 
+#ifdef Set_LHS
+!-- LHS: von Karman constant for every scheme that takes KARMAN from module_model_constants.
+!   Must be set before any scheme init below.
+   IF ( config_flags%karman_lhs .LE. 0. ) CALL wrf_error_fatal('phy_init: karman_lhs must be positive')
+   KARMAN = config_flags%karman_lhs
+#endif
+
    ZZLND=0.1
    ZZWTR=0.0001
    THINLD=0.04
@@ -3172,7 +3179,6 @@ CHARACTER(LEN=8) :: name
                                      config_flags%cb05_c_lhs,               &
                                      config_flags%cb05_d_lhs,               &
                                      config_flags%zeta_m_lhs,               &
-                                     config_flags%karman_lhs,               &
                                      errmsg,errflg)
            IF ( errflg .NE. 0 ) CALL wrf_error_fatal(TRIM(errmsg))
 #endif
