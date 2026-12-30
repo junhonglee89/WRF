@@ -28,7 +28,8 @@
                       ustm,ck,cka,cd,cda,isftcflx,iz0tlnd,          &
                       shalwater_z0,water_depth,                     &
                       scm_force_flux,errmsg,errflg,                 &
-                      visc,restar,z0t,zl_czil,scr3)
+                      visc,restar,z0t,zl_czil,scr3,                 &
+                      gmt,xtime,xlong,czil)
 !=================================================================================================================
                                                                
 !--- input arguments:
@@ -45,6 +46,10 @@
  real(kind=kind_phys),intent(in):: ep1,ep2,karman
  real(kind=kind_phys),intent(in):: p1000mb
  real(kind=kind_phys),intent(in):: cp,g,rovcp,r,xlv
+
+!--- optional time/longitude inputs for the diurnal czil blend (local solar hour = gmt + xtime/60 + xlong/15):
+ real(kind=kind_phys),intent(in),optional:: gmt,xtime
+ real(kind=kind_phys),intent(in),dimension(ims:ime,jms:jme),optional:: xlong
 
  real(kind=kind_phys),intent(in),dimension(ims:ime,jms:jme):: &
     dx,         &
@@ -117,7 +122,8 @@
     restar,     &
     z0t,        &
     zl_czil,    &
-    scr3
+    scr3,       &
+    czil
 
 !--- local variables and arrays:
  logical:: l_isfflx
@@ -144,7 +150,9 @@
  real(kind=kind_phys),dimension(its:ite):: &
     ustm_hv
  real(kind=kind_phys),dimension(its:ite):: &
-    visc_hv,restar_hv,z0t_hv,zl_czil_hv,scr3_hv
+    visc_hv,restar_hv,z0t_hv,zl_czil_hv,scr3_hv,czil_hv
+ real(kind=kind_phys),dimension(its:ite):: &
+    solar_hour_hv
 
 !-----------------------------------------------------------------------------------------------------------------
 
@@ -167,6 +175,12 @@
        xland_hv(i)       = xland(i,j)
        lakemask_hv(i)    = lakemask(i,j)
        water_depth_hv(i) = water_depth(i,j)
+       !local solar hour for the diurnal czil blend (-1 = not available):
+       if(present(gmt) .and. present(xtime) .and. present(xlong)) then
+          solar_hour_hv(i) = modulo(gmt + xtime/60. + xlong(i,j)/15., 24._kind_phys)
+       else
+          solar_hour_hv(i) = -1.
+       endif
 
        do k = kts,kte
           dz_hv(i,k) = dz8w(i,k,j)
@@ -230,7 +244,8 @@
                           ,isftcflx=isftcflx,iz0tlnd=iz0tlnd,scm_force_flux=l_scm_force_flux,      &
                           ustm=ustm_hv,ck=ck_hv,cka=cka_hv,cd=cd_hv,cda=cda_hv,                    &
                           visc_out=visc_hv,restar_out=restar_hv,z0t_out=z0t_hv,                    &
-                          zl_czil_out=zl_czil_hv,scr3_out=scr3_hv                                  &
+                          zl_czil_out=zl_czil_hv,scr3_out=scr3_hv,                                 &
+                          solar_hour=solar_hour_hv,czil_out=czil_hv                                &
 #endif
                          )
 
@@ -293,6 +308,7 @@
     if(present(z0t))     z0t(its:ite,j)     = z0t_hv(its:ite)
     if(present(zl_czil)) zl_czil(its:ite,j) = zl_czil_hv(its:ite)
     if(present(scr3))    scr3(its:ite,j)    = scr3_hv(its:ite)
+    if(present(czil))    czil(its:ite,j)    = czil_hv(its:ite)
 #endif
 
  enddo

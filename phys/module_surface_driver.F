@@ -249,6 +249,7 @@ CONTAINS
      &          ,oml_relaxation_time                                  &
      &          ,ustm,ck,cka,cd,cda,isftcflx,iz0tlnd                  &
      &          ,visc_sfc,restar_sfc,z0t_sfc,zl_czil_sfc,scr3_sfc     &
+     &          ,czil_sfc                                             &
      &         ,isurban, mminlu                                       &
      &          ,snotime                                              &
      &           ,rdlai2d                                             &
@@ -1031,7 +1032,7 @@ CONTAINS
 ! sfclayrev diagnostics for history output (-999. where not computed).
 ! Named *_SFC because module_sf_myjsfc/module_sf_qnsesfc export a PARAMETER VISC.
    REAL, DIMENSION( ims:ime , jms:jme ), OPTIONAL, INTENT(INOUT )::   VISC_SFC, RESTAR_SFC, Z0T_SFC, &
-                                                                      ZL_CZIL_SFC, SCR3_SFC
+                                                                      ZL_CZIL_SFC, SCR3_SFC, CZIL_SFC
 
    REAL, DIMENSION( ims:ime , jms:jme ), OPTIONAL, INTENT(INOUT )::   TSK_SAVE
 
@@ -2116,7 +2117,8 @@ CONTAINS
                  i_start(ij),i_end(ij), j_start(ij),j_end(ij), kts,kte,    &
                  ustm,ck,cka,cd,cda,isftcflx,iz0tlnd,                &
                  shalwater_z0,water_depth,                           & 
-                 scm_force_flux,sf_surface_physics,errmsg,errflg     )
+                 scm_force_flux,sf_surface_physics,errmsg,errflg,    &
+                 gmt=gmt,xtime=xtime,xlong=xlong,czil=czil_sfc       )
          ELSE
          CALL SFCLAYREV(u_phytmp,v_phytmp,t_phy,qv_curr,&
                p_phy,dz8w,cp,g,rcp,r_d,xlv,psfc,chs,chs2,cqs2,cpm, &
@@ -2133,7 +2135,8 @@ CONTAINS
                shalwater_z0,water_depth,                           & 
                scm_force_flux,errmsg,errflg,                       &
                visc=visc_sfc,restar=restar_sfc,z0t=z0t_sfc,        &
-               zl_czil=zl_czil_sfc,scr3=scr3_sfc                   ) 
+               zl_czil=zl_czil_sfc,scr3=scr3_sfc,                  &
+               gmt=gmt,xtime=xtime,xlong=xlong,czil=czil_sfc       ) 
 #if ( EM_CORE==1)
            DO j = j_start(ij),j_end(ij)
            DO i = i_start(ij),i_end(ij)
@@ -5844,10 +5847,15 @@ CONTAINS
                      its,ite, jts,jte, kts,kte,                    &
                      ustm,ck,cka,cd,cda,isftcflx,iz0tlnd,          &
                      shalwater_z0,water_depth,                     & 
-                     scm_force_flux,sf_surface_physics,errmsg,errflg)
+                     scm_force_flux,sf_surface_physics,errmsg,errflg, &
+                     gmt,xtime,xlong,czil)
 
      USE module_sf_sfclayrev
      implicit none
+!--- optional inputs/diagnostic for the diurnal czil blend (land/frozen-water call only)
+     REAL,     OPTIONAL, INTENT(IN)     ::      GMT, XTIME
+     REAL,     DIMENSION( ims:ime, jms:jme ), OPTIONAL, INTENT(IN)    :: XLONG
+     REAL,     DIMENSION( ims:ime, jms:jme ), OPTIONAL, INTENT(INOUT) :: CZIL
 
      INTEGER,  INTENT(IN )   ::        ids,ide, jds,jde, kds,kde,  &
                                        ims,ime, jms,jme, kms,kme,  &
@@ -6107,7 +6115,8 @@ CONTAINS
                  its,ite, jts,jte, kts,kte,                    &
                  ustm,ck,cka,cd,cda,isftcflx,iz0tlnd,          &
                  shalwater_z0,water_depth,                     & 
-                 scm_force_flux,errmsg,errflg                  )
+                 scm_force_flux,errmsg,errflg,                 &
+                 gmt=gmt,xtime=xtime,xlong=xlong,czil=czil     )
 !
 !Restore land-point values calculated by SSiB (fds 12/2010)
      IF (itimestep .gt. 1 .and. sf_surface_physics .EQ. 8) then

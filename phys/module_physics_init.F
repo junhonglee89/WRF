@@ -3154,7 +3154,11 @@ CHARACTER(LEN=8) :: name
 #ifdef Set_LHS
 !-- LHS parameters from namelist (&physics)
    noah_znt_lhs = config_flags%znt_lhs
-   WRITE(lhs_msg,'(A,4(1X,A,G13.6))') 'LHS:', 'czil_lhs=',config_flags%czil_lhs,   &
+   WRITE(lhs_msg,'(A,1X,A,L2,4(1X,A,G13.6))') 'LHS:', 'czil_diurnal_lhs=',config_flags%czil_diurnal_lhs, &
+        'czil_lhs1=',config_flags%czil_lhs1,'czil_lhs2=',config_flags%czil_lhs2,                         &
+        'czil_hmax_lhs=',config_flags%czil_hmax_lhs,'czil_hmin_lhs=',config_flags%czil_hmin_lhs
+   CALL wrf_message(TRIM(lhs_msg))
+   WRITE(lhs_msg,'(A,3(1X,A,G13.6))') 'LHS:',                                        &
         'zeta_m_lhs=',config_flags%zeta_m_lhs,'karman_lhs=',config_flags%karman_lhs, &
         'znt_lhs=',config_flags%znt_lhs
    CALL wrf_message(TRIM(lhs_msg))
@@ -3173,7 +3177,11 @@ CHARACTER(LEN=8) :: name
            isfc = 1
       CASE (SFCLAYREVSCHEME)
 #ifdef Set_LHS
-           CALL sf_sfclayrev_set_lhs(config_flags%czil_lhs,                 &
+           CALL sf_sfclayrev_set_lhs(config_flags%czil_lhs1,                &
+                                     config_flags%czil_lhs2,                &
+                                     config_flags%czil_hmax_lhs,            &
+                                     config_flags%czil_hmin_lhs,            &
+                                     config_flags%czil_diurnal_lhs,         &
                                      config_flags%cb05_a_lhs,               &
                                      config_flags%cb05_b_lhs,               &
                                      config_flags%cb05_c_lhs,               &

@@ -14,8 +14,9 @@
  real(kind=kind_phys),parameter:: vconvc= 1.
  real(kind=kind_phys),parameter:: czo   = 0.0185
  real(kind=kind_phys),parameter:: ozo   = 1.59e-5
-!--- LHS parameters. Defaults below are overwritten from the WRF namelist (&physics: czil_lhs, cb05_[a-d]_lhs,
-!    zeta_m_lhs) through sf_sfclayrev_set_lhs, which must be called before sf_sfclayrev_init
+!--- LHS parameters. Defaults below are overwritten from the WRF namelist (&physics: czil_lhs1, czil_lhs2,
+!    czil_diurnal_lhs, czil_hmax_lhs, czil_hmin_lhs, cb05_[a-d]_lhs, zeta_m_lhs) through sf_sfclayrev_set_lhs,
+!    which must be called before sf_sfclayrev_init
 !    because the psi look-up tables are built from these values.
 !    The von Karman constant is the karman argument of sf_sfclayrev_run, i.e. KARMAN from
 !    module_model_constants, which phy_init sets from namelist karman_lhs.
@@ -23,7 +24,13 @@
  real(kind=kind_phys),save,private:: CB05_b_LHS = 2.5
  real(kind=kind_phys),save,private:: CB05_c_LHS = 5.3
  real(kind=kind_phys),save,private:: CB05_d_LHS = 1.1
- real(kind=kind_phys),save,private:: czil_LHS   = 0.1
+ real(kind=kind_phys),save,private:: czil_LHS1  = 0.1
+ real(kind=kind_phys),save,private:: czil_LHS2  = 0.1
+!    If czil_diurnal_LHS, czil = w*czil_LHS1 + (1-w)*czil_LHS2 with w = czil_weight(local solar hour):
+!    w = 1 at czil_hmax_LHS (Tsfc maximum), w = 0 at czil_hmin_LHS (Tsfc minimum). Otherwise czil = czil_LHS1.
+ logical,save,private:: czil_diurnal_LHS = .false.
+ real(kind=kind_phys),save,private:: czil_hmax_LHS = 14.5
+ real(kind=kind_phys),save,private:: czil_hmin_LHS = 5.5
  real(kind=kind_phys),save,private:: zeta_m_LHS = -0.15
 !    au_LHS, ah_LHS are derived from zeta_m_LHS (values below correspond to zeta_m_LHS = -0.15)
  real(kind=kind_phys),save,private:: au_LHS = 10.0257005
@@ -39,11 +46,17 @@
 !>\section sf_sfclayrev_set_lhs
 !! Sets the LHS parameters (read from the WRF namelist by the caller). Call before sf_sfclayrev_init.
 !!
- subroutine sf_sfclayrev_set_lhs(czil,cb05_a,cb05_b,cb05_c,cb05_d,zeta_m,errmsg,errflg)
+ subroutine sf_sfclayrev_set_lhs(czil1,czil2,czil_hmax,czil_hmin,czil_diurnal, &
+                                 cb05_a,cb05_b,cb05_c,cb05_d,zeta_m,errmsg,errflg)
 !=================================================================================================================
 
 !--- input arguments:
- real(kind=kind_phys),intent(in):: czil,cb05_a,cb05_b,cb05_c,cb05_d,zeta_m
+ logical,intent(in):: czil_diurnal
+ real(kind=kind_phys),intent(in):: czil1,czil2,czil_hmax,czil_hmin
+ real(kind=kind_phys),intent(in):: cb05_a,cb05_b,cb05_c,cb05_d,zeta_m
+
+!--- local variables:
+ real(kind=kind_phys):: dw
 
 !--- output arguments:
  character(len=*),intent(out):: errmsg
@@ -65,7 +78,26 @@
     return
  endif
 
- czil_LHS   = czil
+!--- anchor hours are checked only when the diurnal blend is active.
+ if(czil_diurnal) then
+    if(czil_hmax.lt.0. .or. czil_hmax.ge.24. .or. czil_hmin.lt.0. .or. czil_hmin.ge.24.) then
+       errmsg = 'sf_sfclayrev_set_lhs: czil_hmax_lhs and czil_hmin_lhs must be in [0,24)'
+       errflg = 1
+       return
+    endif
+    dw = modulo(czil_hmax-czil_hmin,24._kind_phys)
+    if(dw.lt.1. .or. dw.gt.23.) then
+       errmsg = 'sf_sfclayrev_set_lhs: czil_hmax_lhs and czil_hmin_lhs must be at least 1 h apart'
+       errflg = 1
+       return
+    endif
+ endif
+
+ czil_LHS1  = czil1
+ czil_LHS2  = czil2
+ czil_diurnal_LHS = czil_diurnal
+ czil_hmax_LHS = czil_hmax
+ czil_hmin_LHS = czil_hmin
  CB05_a_LHS = cb05_a
  CB05_b_LHS = cb05_b
  CB05_c_LHS = cb05_c
@@ -75,6 +107,31 @@
  ah_LHS = (1. - (1.-16.*zeta_m_LHS)**(3./2.)) / zeta_m_LHS
 
  end subroutine sf_sfclayrev_set_lhs
+
+!=================================================================================================================
+!>\section czil_weight
+!! Diurnal weight w(hour) of czil_LHS1, hour = local solar hour. Asymmetric half-cosine anchored at the
+!! surface-temperature minimum (w=0, czil_hmin_LHS) and maximum (w=1, czil_hmax_LHS):
+!!   warming phase (duration dw):    w = 0.5*(1 - cos(pi*t/dw))
+!!   cooling phase (duration 24-dw): w = 0.5*(1 + cos(pi*(t-dw)/(24-dw)))
+!! with t = hours since czil_hmin_LHS. w is continuous with zero slope at both anchors.
+!!
+ pure function czil_weight(hour) result(w)
+!=================================================================================================================
+ real(kind=kind_phys),intent(in):: hour
+ real(kind=kind_phys):: w
+ real(kind=kind_phys),parameter:: pi = 3.14159265358979
+ real(kind=kind_phys):: dw,t
+
+ dw = modulo(czil_hmax_LHS-czil_hmin_LHS,24._kind_phys)
+ t  = modulo(hour-czil_hmin_LHS,24._kind_phys)
+ if(t.le.dw) then
+    w = 0.5*(1.-cos(pi*t/dw))
+ else
+    w = 0.5*(1.+cos(pi*(t-dw)/(24.-dw)))
+ endif
+
+ end function czil_weight
 
 
 !=================================================================================================================
@@ -147,7 +204,8 @@
                              ustm,ck,cka,cd,cda,                       &
                              its,ite,errmsg,errflg,                    &
                              visc_out,restar_out,z0t_out,              &
-                             zl_czil_out,scr3_out                      &
+                             zl_czil_out,scr3_out,                     &
+                             solar_hour,czil_out                       &
                             )
 !=================================================================================================================
 
@@ -172,6 +230,10 @@
     xland,      &
     lakemask,   &
     water_depth
+
+ !--- optional local solar hour [0,24) for the diurnal czil blend (<0 = not available, use czil_LHS1):
+ real(kind=kind_phys),intent(in),dimension(its:),optional:: &
+    solar_hour
 
  real(kind=kind_phys),intent(in),dimension(its:):: &
     dx,         &
@@ -235,7 +297,8 @@
     restar_out, &
     z0t_out,    &
     zl_czil_out,&
-    scr3_out
+    scr3_out,   &
+    czil_out
 
 !--- local variables:
  integer:: n,i,k,kk,l,nzol,nk,nzol2,nzol10
@@ -251,7 +314,7 @@
  real(kind=kind_phys):: zw,zn1,zn2
  real(kind=kind_phys):: zolzz,zol0
  real(kind=kind_phys):: zl2,zl10,z0t
- real(kind=kind_phys):: zl_czil
+ real(kind=kind_phys):: zl_czil,czil_d,wczil
 
  real(kind=kind_phys),dimension(its:ite):: &
     za,         &
@@ -582,6 +645,7 @@
     restar  = -999.
     z0t     = -999.
     zl_czil = -999.
+    czil_d  = -999.
     dtg=thx(i)-thgb(i)                                                   
     psix=gz1oz0(i)-psim(i)                                                   
     psix10=gz10oz0(i)-psim10(i)
@@ -793,7 +857,16 @@
 
           if(iz0tlnd.eq.1) then
 !             czil = 10.0 ** ( -0.40 * ( zl / 0.07 ) )
-             czil = czil_LHS
+             if(czil_diurnal_LHS .and. present(solar_hour)) then
+                if(solar_hour(i).ge.0.) then
+                   wczil = czil_weight(solar_hour(i))
+                   czil  = wczil*czil_LHS1 + (1.-wczil)*czil_LHS2
+                else
+                   czil = czil_LHS1
+                endif
+             else
+                czil = czil_LHS1
+             endif
           elseif(iz0tlnd.eq.2) then
              czil = 0.1 
           endif
@@ -801,6 +874,7 @@
 ! ... paj: compute phish for z0t over land
 !
           z0t=znt(i)/exp(czil*karman*sqrt(restar))
+          czil_d=czil
 !
           zolzz=zol(i)*(za(i)+z0t)/za(i) ! (z+z0t)/L
           zol10=zol(i)*(10.+z0t)/za(i)   ! (10+z0t)/L
@@ -861,6 +935,7 @@
     if(present(restar_out))  restar_out(i)  = restar
     if(present(z0t_out))     z0t_out(i)     = z0t
     if(present(zl_czil_out)) zl_czil_out(i) = zl_czil
+    if(present(czil_out))    czil_out(i)    = czil_d
  330 continue                                                                   
 !                                                                                
  335 continue                                                                   
